@@ -1,100 +1,117 @@
 # College Digital Notice Board
 
-A modern web-based digital notice board application for campus announcements and departmental communications.
+A lightweight PHP and MySQL notice board for college departments. Students get a fast, responsive feed for announcements; authorised staff get a small dashboard for publishing, pinning, editing, and deleting notices.
 
-The platform enables students to view announcements in real time and provides administrators with a dedicated management portal.
+## Highlights
 
----
+### Student portal
 
-## 🚀 Features
+- Responsive announcement feed with dark mode
+- Important-notice ticker and pinned cards
+- Category filters for exams, events, holidays, and general notices
+- Instant on-page search plus server-side search for shared links
+- Read-more controls for long notices and a focused print view
+- Keyboard focus states, reduced-motion support, and mobile-friendly layouts
 
-### Student Portal
-- **Pinned Announcements Ticker**: Real-time breaking news banner at the top of the portal.
-- **Category Filtering**: Filter notices by category (`Exams`, `Events`, `Holidays`, `All Notices`).
-- **Live Search**: Instant client-side search filtering across titles and contents.
-- **Dynamic Age Badges**: Highlighting recent notices (`JUST NOW`, `NEW!`).
-- **Single Notice Printing**: Print individual notices formatted for notice boards.
-- **Dark Mode**: Persisted dark/light theme switch powered by `localStorage`.
+### Admin portal
 
-### Admin Dashboard
-- **Session Authentication**: Protected administration panel.
-- **Department Analytics**: Real-time counts of Total Notices, Pinned Notices, and Notices Posted Today.
-- **Notice Management (CRUD)**:
-  - Add new notices with category tags and character limit counter.
-  - Pin important notices to the top and headline ticker.
-  - Edit existing notice details.
-  - Delete expired announcements.
-- **Searchable Management Table**: Search and filter notices within the management dashboard.
+- Session-protected dashboard with notice and pinned-notice counts
+- Create, edit, pin, search, and delete notices
+- Server-side validation for input length, category, and notice ID
+- CSRF protection on all write actions
+- Prepared SQL statements and UTF-8 database connections
 
----
+## Tech stack
 
-## 🛠️ Technology Stack
+- PHP 8+
+- MySQL or MariaDB
+- Apache (for optional clean URLs)
+- Vanilla JavaScript and CSS
 
-- **Backend**: PHP (Procedural & OOP MySQLi, Sessions)
-- **Database**: MySQL / MariaDB
-- **Frontend**: HTML5, CSS3 (CSS Variables, Flexbox, Responsive Design), Vanilla JavaScript
-- **Web Server**: Apache (XAMPP) with `mod_rewrite` URL routing via `.htaccess`
-- **Typography**: Google Fonts (*Montserrat*, *Lato*)
+## Run locally
 
----
+### 1. Clone and place the project
 
-## 📋 Installation & Setup
+Place the project in your Apache document root (for XAMPP, this is usually `C:\xampp\htdocs`):
 
-### 1. Prerequisites
-- [XAMPP](https://www.apachefriends.org/) (Apache + MySQL / MariaDB)
-- Web browser (Chrome, Edge, Firefox)
-
-### 2. Setup Project Files
-Clone or place the project folder into your XAMPP `htdocs` directory:
 ```bash
-c:\xampp\htdocs\digital_notice_board
+git clone https://github.com/sakshi-y17/DigitalNoticeBoard.git digital_notice_board
 ```
 
-### 3. Database Setup
-1. Start **Apache** and **MySQL** from the XAMPP Control Panel.
-2. Open phpMyAdmin at `http://localhost/phpmyadmin/`.
-3. Import the provided [`database.sql`](database.sql) file:
-   - This creates the `digital_notice_board` database and `notices` table with seed data.
+### 2. Create the database
 
-### 4. Configuration
-Review [`config.php`](config.php) to configure your database connection parameters and define your custom administrator credentials:
+Start Apache and MySQL, then import [`database.sql`](database.sql) with phpMyAdmin or the MySQL client. This creates the `digital_notice_board` database, the `notices` table, and example notices.
+
+### 3. Configure local settings
+
+Copy the template; the resulting file is ignored by Git and must never be committed.
+
+```powershell
+Copy-Item config.example.php config.local.php
+```
+
+Generate a password hash:
+
+```powershell
+php -r "echo password_hash('choose-a-strong-password', PASSWORD_DEFAULT), PHP_EOL;"
+```
+
+Paste that value into `config.local.php` as `password_hash`, then set your database details and administrator username. The default database port is `3306`; use your own port if your MySQL installation differs.
+
+> `config.php` intentionally contains no administrator password. The login remains disabled until a username and password hash are supplied through `config.local.php` or the `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` environment variables.
+
+### 4. Open the application
+
+- Student portal: `http://localhost/digital_notice_board/`
+- Administrator login: `http://localhost/digital_notice_board/admin_login.php`
+
+The supplied `.htaccess` also enables `/admin` and `/dashboard` when Apache `mod_rewrite` is enabled. The normal `.php` URLs work without it.
+
+## Configuration reference
+
+`config.local.php` returns a PHP array. Start from [`config.example.php`](config.example.php):
+
 ```php
-// Database Configuration
-$servername = "localhost";
-$username = "root";
-$password = "";
-$dbname = "digital_notice_board";
-$port = 3307;
-
-// Admin Portal Credentials
-// Configure your custom administrator credentials here
-define('ADMIN_USERNAME', 'your_username');
-define('ADMIN_PASSWORD', 'your_password');
+return [
+    'database' => [
+        'host' => 'localhost',
+        'username' => 'root',
+        'password' => '',
+        'name' => 'digital_notice_board',
+        'port' => 3306,
+    ],
+    'admin' => [
+        'username' => 'notice_admin',
+        'password_hash' => 'PASTE_A_PASSWORD_HASH_HERE',
+    ],
+];
 ```
 
-### 5. Accessing the Application
-- **Student Notice Portal**: `http://localhost/digital_notice_board/`
-- **Admin Login**: `http://localhost/digital_notice_board/admin_login.php` (or `/admin` if URL rewriting is enabled)
+Environment variables take the same form: `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_PORT`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD_HASH`.
 
----
-
-## 📁 Project Structure
+## Project structure
 
 ```text
-digital_notice_board/
-├── index.php              # Public student announcement portal
-├── admin_dashboard.php    # Admin management panel & analytics
-├── admin_login.php        # Admin authentication form
-├── edit_notice.php        # Notice editing interface
-├── api.php                # Backend CRUD request dispatcher
-├── search.php             # Search API endpoint
-├── admin_search.php       # Admin table search endpoint
-├── config.php             # Database & admin credentials configuration
-├── logout.php             # Session destruction & sign-out
-├── database.sql           # Database schema & sample seed data
-├── style.css              # Main application stylesheet
-├── script.js              # Live search and dynamic client logic
-├── darkmode.js            # Dark mode state manager
-├── .htaccess              # Apache URL rewriting rules
-└── .gitignore             # Git ignored files & directories
+├── index.php              # Public notice feed
+├── admin_login.php        # Administrator authentication
+├── admin_dashboard.php    # Notice management and analytics
+├── edit_notice.php        # Notice editing form
+├── api.php                # Protected create, update, and delete actions
+├── bootstrap.php          # Sessions, CSRF helpers, validation, DB connection
+├── config.php             # Safe configuration loader
+├── config.example.php     # Local configuration template
+├── database.sql           # Schema and sample data
+├── style.css              # Responsive styles and themes
+└── script.js              # Search, print, read-more, and back-to-top behavior
 ```
+
+## Security notes
+
+- Keep `config.local.php` private; it is in `.gitignore`.
+- Use a unique, strong admin password and store only its PHP password hash.
+- Serve the production site over HTTPS and use a least-privileged database user.
+- The application validates write requests on the server and requires a logged-in session plus a CSRF token.
+
+## Contributing
+
+Issues and pull requests are welcome. For UI changes, please check both the light and dark themes and test a narrow mobile viewport.

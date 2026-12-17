@@ -1,13 +1,13 @@
 <?php
-// --- SESSION GUARD ---
-session_start();
-if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
-    header("Location: admin_login.php");
-    exit;
-}
+require_once __DIR__ . '/bootstrap.php';
+require_admin();
 
-include 'config.php'; 
-$conn = new mysqli($servername, $username, $password, $dbname, 3307); // Port 3307
+try {
+    $conn = db_connection();
+} catch (mysqli_sql_exception $exception) {
+    http_response_code(500);
+    exit('The notice board database is unavailable. Please check your local configuration.');
+}
 
 // --- ANALYTICS QUERIES ---
 $total_notices = $conn->query("SELECT COUNT(*) as count FROM notices")->fetch_assoc()['count'];
@@ -18,27 +18,35 @@ $total_today = $conn->query("SELECT COUNT(*) as count FROM notices WHERE DATE(cr
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Dashboard - College Digital Notice Board</title>
-  <link rel="stylesheet" href="/notice/style.css">
+  <link rel="stylesheet" href="style.css">
   <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 
   <header class="main-header">
-    <img src="/notice/logo.png" alt="College Logo" class="logo">
+    <img src="logo.png" alt="College Logo" class="logo">
     <h1>College Digital Notice Board - Computer Department</h1>
-    <button id="dark-mode-toggle" title="Toggle dark mode"></button>
+    <button id="dark-mode-toggle" type="button" title="Toggle dark mode" aria-label="Toggle dark mode"></button>
   </header>
 
   <main>
     <div class="home-button-container" style="justify-content: space-between; display: flex;">
-        <a href="/notice/" target="_blank" class="btn" style="background: #28a745; border-color: #28a745; color: white;">
+        <a href="index.php" target="_blank" rel="noopener" class="btn" style="background: #28a745; border-color: #28a745; color: white;">
             👁️ Live Preview
         </a>
         <button onclick="secureLogout()" class="btn" style="background: #d9534f; border-color: #d9534f; color: white;">
             🔒 Secure Logout
         </button>
     </div>
+
+    <?php $status = $_GET['status'] ?? ''; ?>
+    <?php if (in_array($status, ['added', 'updated', 'deleted'], true)): ?>
+        <p class="status-message" role="status">
+            <?php echo $status === 'deleted' ? 'Notice deleted.' : 'Notice ' . $status . ' successfully.'; ?>
+        </p>
+    <?php endif; ?>
 
     <div class="analytics-container">
         <div class="stat-card">
@@ -59,7 +67,7 @@ $total_today = $conn->query("SELECT COUNT(*) as count FROM notices WHERE DATE(cr
       <h2>Add New Notice</h2>
       
       <label for="title">Notice Title:</label>
-      <input type="text" id="title" name="title" placeholder="e.g., Prelims timetable" required>
+      <input type="text" id="title" name="title" placeholder="e.g., Prelims timetable" maxlength="255" required>
 
       <label for="category">Category:</label>
       <select id="category" name="category">
@@ -70,7 +78,7 @@ $total_today = $conn->query("SELECT COUNT(*) as count FROM notices WHERE DATE(cr
       </select>
 
       <label for="message">Notice Content:</label>
-      <textarea id="message" name="message" placeholder="Enter notice details here..." required></textarea>
+      <textarea id="message" name="message" placeholder="Enter notice details here..." maxlength="1000" required></textarea>
       
       <div id="char-counter-container">
           Characters: <span id="char-count">0</span> / 1000
@@ -82,6 +90,7 @@ $total_today = $conn->query("SELECT COUNT(*) as count FROM notices WHERE DATE(cr
       </div>
 
       <input type="hidden" name="action" value="add">
+      <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
       <button type="submit" class="btn btn-primary">Add Notice</button>
     </form>
 
@@ -112,13 +121,22 @@ $total_today = $conn->query("SELECT COUNT(*) as count FROM notices WHERE DATE(cr
                     $search = $_GET['search'] ?? '';
                     $sql = "SELECT id, title, content, created_at, is_pinned FROM notices";
                     
+                    $params = [];
+                    $types = '';
                     if (!empty($search)) {
-                        $search_term = "%" . $conn->real_escape_string($search) . "%";
-                        $sql .= " WHERE title LIKE '$search_term' OR content LIKE '$search_term'";
+                        $sql .= " WHERE title LIKE ? OR content LIKE ?";
+                        $search_term = '%' . $search . '%';
+                        $params = [$search_term, $search_term];
+                        $types = 'ss';
                     }
                     $sql .= " ORDER BY is_pinned DESC, id DESC";
                     
-                    $result = $conn->query($sql);
+                    $stmt = $conn->prepare($sql);
+                    if ($params) {
+                        $stmt->bind_param($types, ...$params);
+                    }
+                    $stmt->execute();
+                    $result = $stmt->get_result();
 
                     if ($result->num_rows > 0) {
                         while ($row = $result->fetch_assoc()) {
@@ -138,7 +156,8 @@ $total_today = $conn->query("SELECT COUNT(*) as count FROM notices WHERE DATE(cr
                                 if (stripos($cat_name, 'Event') !== false) $badge_color = "cat-event";
                                 if (stripos($cat_name, 'Holiday') !== false) $badge_color = "cat-holiday";
 
-                                $cat_badge = "<span class='category-badge $badge_color' style='margin-bottom: 5px;'>$cat_name</span><br>";
+                                $safe_category = htmlspecialchars($cat_name, ENT_QUOTES, 'UTF-8');
+                                $cat_badge = "<span class='category-badge $badge_color' style='margin-bottom: 5px;'>$safe_category</span><br>";
                             }
                             // -------------------------
 
@@ -155,6 +174,7 @@ $total_today = $conn->query("SELECT COUNT(*) as count FROM notices WHERE DATE(cr
                             echo "<form action='api.php' method='POST' style='display:inline;'>";
                             echo "<input type='hidden' name='action' value='delete'>";
                             echo "<input type='hidden' name='notice_id' value='" . $row['id'] . "'>";
+                            echo "<input type='hidden' name='csrf_token' value='" . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') . "'>";
                             echo "<button type='submit' class='btn btn-delete' onclick='return confirm(\"Delete?\");'>Delete</button>";
                             echo "</form>";
                             echo "</td>";
@@ -172,7 +192,7 @@ $total_today = $conn->query("SELECT COUNT(*) as count FROM notices WHERE DATE(cr
   </main>
 
   <footer class="main-footer">
-    <p>© 2025 College Digital Notice Board - All Rights Reserved</p>
+    <p>© <?php echo date('Y'); ?> College Digital Notice Board</p>
   </footer>
 
   <div id="lockdown-overlay">
@@ -196,7 +216,6 @@ $total_today = $conn->query("SELECT COUNT(*) as count FROM notices WHERE DATE(cr
     }
   </script>
   <button id="back-to-top-btn" title="Go to top">▲</button>
-  <script src="/notice/main.js"></script>
-  <script src="/notice/darkmode.js"></script>
+  <script src="darkmode.js"></script>
 </body>
 </html>

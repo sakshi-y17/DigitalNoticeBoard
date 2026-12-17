@@ -1,6 +1,12 @@
 <?php
-include 'config.php';
-$conn = new mysqli($servername, $username, $password, $dbname, 3307);
+require_once __DIR__ . '/bootstrap.php';
+
+try {
+    $conn = db_connection();
+} catch (mysqli_sql_exception $exception) {
+    http_response_code(503);
+    exit('Notice board is unavailable.');
+}
 
 if ($conn->connect_error) {
     echo "Connection Failed";

@@ -1,5 +1,5 @@
 RewriteEngine On
-RewriteBase /notice/
+Options -Indexes
 
 # 1. Clean Login URL
 RewriteRule ^admin/?$ admin_login.php [L]

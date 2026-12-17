@@ -1,8 +1,12 @@
-<?php  
-session_start();   
-session_destroy();   
-// Set a session flash message before destroy (quick hack)  
-$_SESSION['flash'] = 'Logged out successfully! Returning to portal...';  
-header("Location: ./index.php?msg=logout");   
-exit;  
-?>  
+<?php
+require_once __DIR__ . '/bootstrap.php';
+
+$_SESSION = [];
+if (ini_get('session.use_cookies')) {
+    $parameters = session_get_cookie_params();
+    setcookie(session_name(), '', time() - 42000, $parameters['path'], $parameters['domain'], $parameters['secure'], $parameters['httponly']);
+}
+session_destroy();
+
+header('Location: index.php?msg=logout');
+exit;

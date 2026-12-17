@@ -1,6 +1,13 @@
-<?php  
-include 'config.php';  
-$conn = new mysqli($servername, $username, $password, $dbname, 3307);  
+<?php
+require_once __DIR__ . '/bootstrap.php';
+require_admin();
+
+try {
+  $conn = db_connection();
+} catch (mysqli_sql_exception $exception) {
+  http_response_code(503);
+  exit("<tr><td colspan='5'>Notice board is unavailable.</td></tr>");
+}
 if ($conn->connect_error) { echo "<tr><td colspan='5'>Connection Failed</td></tr>"; exit; }  
 $search_term = $_POST['query'] ?? '';  
 $sql = "SELECT id, title, content, created_at, is_pinned FROM notices";  
@@ -34,4 +41,4 @@ if ($result->num_rows > 0) {
   echo "<tr><td colspan='5'>No notices found.</td></tr>";  
 }  
 $conn->close();  
-?>  
+?>

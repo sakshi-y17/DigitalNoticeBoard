@@ -1,6 +1,7 @@
 # Server installations and database engine data
 mysql.xampp/
 *.xampp/
+config.local.php
 
 # Browser scrapes and saved web pages
 localhost _ 127.0.0.1 _ *

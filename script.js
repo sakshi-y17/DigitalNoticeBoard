@@ -1,119 +1,91 @@
-/*
- * College Digital Notice Board - Combined Logic
- */
+document.addEventListener('DOMContentLoaded', () => {
+    const noticeContainer = document.getElementById('notice-container');
+    const searchInput = document.getElementById('search-input');
+    const backToTopButton = document.getElementById('back-to-top-btn');
+    const charLimit = 240;
 
-document.addEventListener("DOMContentLoaded", () => {
-    
-    // --- 1. Read More Logic ---
-    function initReadMore() {
-        const allNotices = document.querySelectorAll(".notice-content");
-        const charLimit = 200;
+    function initialiseReadMore() {
+        document.querySelectorAll('.notice-content').forEach((notice) => {
+            if (notice.dataset.processed || notice.textContent.length <= charLimit) return;
 
-        allNotices.forEach(notice => {
-            if (notice.dataset.processed) return; 
-            
-            const fullText = notice.textContent;
-            if (fullText.length > charLimit) {
-                const shortText = fullText.substring(0, charLimit) + "...";
-                notice.textContent = shortText;
-                
-                const link = document.createElement("a");
-                link.href = "#";
-                link.textContent = "Read More";
-                link.className = "read-more-link";
-                
-                notice.parentNode.insertBefore(link, notice.nextSibling);
+            const fullText = notice.textContent.trim();
+            const shortenedText = `${fullText.slice(0, charLimit).trimEnd()}…`;
+            const toggle = document.createElement('button');
 
-                link.addEventListener("click", (e) => {
-                    e.preventDefault();
-                    if (link.textContent === "Read More") {
-                        notice.textContent = fullText;
-                        link.textContent = "Show Less";
-                    } else {
-                        notice.textContent = shortText;
-                        link.textContent = "Read More";
-                    }
-                });
-                notice.dataset.processed = "true";
-            }
+            notice.textContent = shortenedText;
+            notice.dataset.processed = 'true';
+            toggle.type = 'button';
+            toggle.className = 'read-more-link';
+            toggle.textContent = 'Read more';
+            toggle.setAttribute('aria-expanded', 'false');
+
+            toggle.addEventListener('click', () => {
+                const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+                notice.textContent = isExpanded ? shortenedText : fullText;
+                toggle.textContent = isExpanded ? 'Read more' : 'Show less';
+                toggle.setAttribute('aria-expanded', String(!isExpanded));
+            });
+
+            notice.insertAdjacentElement('afterend', toggle);
         });
     }
-    initReadMore();
 
-    // --- 2. Live Search Listener ---
-    const searchInput = document.getElementById("search-input");
-    const noticeContainer = document.getElementById("notice-container");
+    function filterNotices() {
+        if (!noticeContainer || !searchInput) return;
 
-    if (searchInput && noticeContainer) {
-        searchInput.addEventListener("keyup", () => {
-            const query = searchInput.value;
-            const formData = new FormData();
-            formData.append("query", query);
+        const query = searchInput.value.trim().toLocaleLowerCase();
+        const notices = [...noticeContainer.querySelectorAll('.notice-card:not(.empty-state)')];
+        let visibleNotices = 0;
 
-            fetch("search.php", {
-                method: "POST",
-                body: formData
-            })
-            .then(response => response.text())
-            .then(data => {
-                noticeContainer.innerHTML = data;
-                initReadMore(); 
-            })
-            .catch(error => console.error("Error:", error));
+        notices.forEach((notice) => {
+            const matches = notice.textContent.toLocaleLowerCase().includes(query);
+            notice.hidden = !matches;
+            if (matches) visibleNotices += 1;
         });
+
+        let emptyState = document.getElementById('client-search-empty');
+        if (query && notices.length && visibleNotices === 0) {
+            if (!emptyState) {
+                emptyState = document.createElement('p');
+                emptyState.id = 'client-search-empty';
+                emptyState.className = 'search-summary';
+                emptyState.textContent = 'No matching announcements on this page.';
+                noticeContainer.appendChild(emptyState);
+            }
+        } else if (emptyState) {
+            emptyState.remove();
+        }
+    }
+
+    function printNotice(button) {
+        const card = button.closest('.notice-card');
+        if (!card) return;
+
+        card.classList.add('printing');
+        window.print();
+    }
+
+    initialiseReadMore();
+
+    document.querySelectorAll('.print-btn').forEach((button) => {
+        button.addEventListener('click', () => printNotice(button));
+    });
+
+    window.addEventListener('afterprint', () => {
+        document.querySelectorAll('.notice-card.printing').forEach((card) => card.classList.remove('printing'));
+    });
+
+    if (searchInput) {
+        searchInput.addEventListener('input', filterNotices);
+    }
+
+    if (backToTopButton) {
+        const updateBackToTopVisibility = () => {
+            backToTopButton.classList.toggle('is-visible', window.scrollY > 280);
+        };
+
+        window.addEventListener('scroll', updateBackToTopVisibility, { passive: true });
+        updateBackToTopVisibility();
+        backToTopButton.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
     }
 });
-
-// --- 3. Back to Top Button ---
-const topButton = document.getElementById("back-to-top-btn");
-if (topButton) {
-    window.onscroll = function() {
-        if (document.body.scrollTop > 100 || document.documentElement.scrollTop > 100) {
-            topButton.style.display = "block";
-            topButton.style.opacity = "1";
-        } else {
-            topButton.style.opacity = "0";
-            setTimeout(() => { 
-                if (document.body.scrollTop < 100 && document.documentElement.scrollTop < 100) {
-                    topButton.style.display = "none";
-                }
-            }, 300);
-        }
-    };
-    topButton.addEventListener("click", () => {
-        document.body.scrollTop = 0;
-        document.documentElement.scrollTop = 0;
-    });
-}
-
-// --- 4. Print Individual Notice Function ---
-function printNotice(button) {
-    // Find the card
-    const card = button.closest('.notice-card');
-    // Mark it for printing
-    card.classList.add('printing');
-    // Print
-    window.print();
-    // Cleanup after print dialog closes
-    setTimeout(() => {
-        card.classList.remove('printing');
-    }, 500);
-}
-// --- 4. Print Individual Notice Function ---
-// This handles the click
-function printNotice(button) {
-    // 1. Find the specific card
-    const card = button.closest('.notice-card');
-    
-    // 2. Add the 'printing' class (This tells CSS to hide everything else)
-    card.classList.add('printing');
-    
-    // 3. Open the Print Dialog
-    window.print();
-    
-    // 4. Cleanup: Remove the class after printing
-    // We wait 500ms to ensure the browser captured the specific style
-    setTimeout(() => {
-        card.classList.remove('printing');
-    }, 500);
-}

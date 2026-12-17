@@ -1,19 +1,20 @@
 <?php
-session_start();
-if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
-    header("Location: admin_login.php");
-    exit;
-}
+require_once __DIR__ . '/bootstrap.php';
+require_admin();
 
-$notice_id = $_GET['id'] ?? 0; 
+$notice_id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
 $notice_title = "";
 $notice_content = "";
 $current_cat = "General"; // Default
 $is_checked = ""; 
 
 if ($notice_id > 0) {
-    include 'config.php';
-    $conn = new mysqli($servername, $username, $password, $dbname, 3307); 
+    try {
+        $conn = db_connection();
+    } catch (mysqli_sql_exception $exception) {
+        http_response_code(500);
+        exit('The notice board database is unavailable.');
+    }
 
     if ($conn->connect_error) {
         die("Connection failed: " . $conn->connect_error);
@@ -48,28 +49,29 @@ if ($notice_id > 0) {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin - Edit Notice - College Digital Notice Board</title>
-  <link rel="stylesheet" href="/notice/style.css">
+  <link rel="stylesheet" href="style.css">
   <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 
   <header class="main-header">
-    <img src="/notice/logo.png" alt="College Logo" class="logo">
+    <img src="logo.png" alt="College Logo" class="logo">
     <h1>College Digital Notice Board - Computer Department</h1>
-    <button id="dark-mode-toggle" title="Toggle dark mode"></button>
+    <button id="dark-mode-toggle" type="button" title="Toggle dark mode" aria-label="Toggle dark mode"></button>
   </header>
 
   <main>
     <div class="home-button-container">
-        <a href="dashboard" class="btn btn-primary">Back to Dashboard</a>
+        <a href="admin_dashboard.php" class="btn btn-primary">Back to Dashboard</a>
     </div>
 
     <form class="form-card" action="api.php" method="POST">
       <h2>Edit Notice (ID: <?php echo $notice_id; ?>)</h2>
       
       <label for="title">Notice Title:</label>
-      <input type="text" id="title" name="title" value="<?php echo htmlspecialchars($notice_title); ?>" required>
+      <input type="text" id="title" name="title" value="<?php echo htmlspecialchars($notice_title, ENT_QUOTES, 'UTF-8'); ?>" maxlength="255" required>
 
       <label for="category">Category:</label>
       <select id="category" name="category">
@@ -80,7 +82,7 @@ if ($notice_id > 0) {
       </select>
 
       <label for="message">Notice Content:</label>
-      <textarea id="message" name="message" required><?php echo htmlspecialchars($notice_content); ?></textarea>
+      <textarea id="message" name="message" maxlength="1000" required><?php echo htmlspecialchars($notice_content, ENT_QUOTES, 'UTF-8'); ?></textarea>
 
       <div class="checkbox-container">
         <input type="checkbox" id="is_pinned" name="is_pinned" value="1" <?php echo $is_checked; ?>>
@@ -89,15 +91,16 @@ if ($notice_id > 0) {
 
       <input type="hidden" name="action" value="update"> 
       <input type="hidden" name="notice_id" value="<?php echo $notice_id; ?>"> 
+      <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
 
       <button type="submit" class="btn btn-primary">Save Changes</button>
     </form>
   </main>
 
   <footer class="main-footer">
-    <p>© 2025 College Digital Notice Board - All Rights Reserved</p>
+    <p>© <?php echo date('Y'); ?> College Digital Notice Board</p>
   </footer>
 
-  <script src="/notice/darkmode.js"></script>
+  <script src="darkmode.js"></script>
 </body>
 </html>
